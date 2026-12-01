@@ -55,10 +55,12 @@ if ss -ltn 2>/dev/null | grep -q ':3100 ' && ! docker ps --format '{{.Names}}' |
     c_err "Port ${WAHA_PORT} sudah dipakai proses lain. Bebaskan atau ubah WAHA_PORT."; exit 1
 fi
 
-# 3) Image
-if ! docker image inspect "$WAHA_IMG" >/dev/null 2>&1; then
-    c_info "Menarik image ${WAHA_IMG} (bisa beberapa menit) ..."
-    docker pull "$WAHA_IMG" || { c_err "Gagal tarik image. Cek koneksi internet."; exit 1; }
+# 3) Image — SELALU tarik versi terbaru: image lama ditolak WhatsApp ("Client outdated", sesi macet
+#    STARTING / QR 422 — dash 27 Okt & Satria 1 Des 2026). Gagal tarik tapi image lama ada → pakai yang lama.
+c_info "Menarik image ${WAHA_IMG} terbaru (bisa beberapa menit) ..."
+if ! docker pull "$WAHA_IMG"; then
+    docker image inspect "$WAHA_IMG" >/dev/null 2>&1 || { c_err "Gagal tarik image. Cek koneksi internet."; exit 1; }
+    c_info "Gagal tarik image terbaru — memakai image yang sudah ada."
 fi
 c_ok "Image WAHA siap"
 
@@ -131,6 +133,7 @@ if docker ps -a --format '{{.Names}}' | grep -qx "$WAHA_NAME"; then
 fi
 docker run -d --restart always --name "$WAHA_NAME" \
     -p 127.0.0.1:${WAHA_PORT}:3000 \
+    --log-opt max-size=50m --log-opt max-file=3 \
     -e WHATSAPP_DEFAULT_ENGINE=NOWEB \
     -v "${WAHA_DIR}/sessions:/app/.sessions" \
     ${KEY_ARGS} \
