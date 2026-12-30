@@ -241,6 +241,18 @@ if [ "$NEW_VER" = "?" ] || [ "$NEW_VER" != "$CUR_VER" ]; then
     && tar xzf /tmp/sb-fe.tar.gz -C "$HOME_DIR/frontend" && rm -f /tmp/sb-fe.tar.gz || true
   mkdir -p "$HOME_DIR/frontend/uploads"
 
+  # ── Halaman bawaan ACS Lite (30 Des 2026) ─────────────────────────────────
+  # Halamannya dulu hanya terpasang saat setup-acslite.sh, jadi server yang sudah
+  # memakai ACS Lite tak pernah mendapat perbaikannya. Kini ikut frontend.tar.gz
+  # (berkas titik: tidak disajikan panel). Biner, .env, dan DB ACS tidak disentuh.
+  ACS_DIR="${ACS_DIR:-/opt/acs}"; ACS_HAL="$ACS_DIR/web/templates/index.html"; ACS_BARU="$HOME_DIR/frontend/.acslite-index.html"
+  if [ -f "$ACS_HAL" ] && grep -q renderDevices "$ACS_BARU" 2>/dev/null && ! cmp -s "$ACS_BARU" "$ACS_HAL"; then
+    if cp -p "$ACS_HAL" "$ACS_DIR/index.html.bak" && cp "$ACS_BARU" "$ACS_HAL.baru" && mv -f "$ACS_HAL.baru" "$ACS_HAL"; then
+      systemctl try-restart acslite >/dev/null 2>&1 || true
+      echo "==> Halaman ACS Lite diperbarui."
+    fi
+  fi
+
   # ── Bersihkan sampah peninggalan migrasi .js->binary (idempoten, BEBAS RISIKO).
   #    Di install fresh file2 ini tak ada -> rm dilewati (hanya kena VPS hasil
   #    migrasi). HANYA hapus yang pasti tak dipakai binary: clone git source lama,
